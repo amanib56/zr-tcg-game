@@ -23,25 +23,207 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@keyframes damage-pop {
+@keyframes combat-pop {
   0% {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.55);
+    transform: translate(-50%, -50%) scale(0.35) rotate(-12deg);
   }
-  12% {
+  14% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1.18);
+    transform: translate(-50%, -50%) scale(1.3) rotate(5deg);
   }
-  78% {
+  22% {
+    transform: translate(-50%, -50%) scale(0.96) rotate(0);
+  }
+  76% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: translate(-50%, -50%) scale(1) rotate(0);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.96);
+    transform: translate(-50%, calc(-50% - 24px)) scale(0.82) rotate(-4deg);
   }
 }
 
-.animate-damage-pop {
-  animation: damage-pop 2s ease-out forwards;
+.animate-combat-pop {
+  animation: combat-pop 2s cubic-bezier(0.16, 0.8, 0.32, 1) forwards;
+}
+
+.active-fighter-glow {
+  outline-color: var(--accent);
+  animation: active-character-glow 2.2s ease-in-out infinite;
+}
+
+@keyframes active-character-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 11px color-mix(in srgb, var(--accent) 45%, transparent),
+      0 8px 20px #06140f70;
+  }
+  50% {
+    box-shadow:
+      0 0 25px color-mix(in srgb, var(--accent) 85%, transparent),
+      0 0 42px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}
+
+.animate-hit-flash {
+  animation: hit-flash 520ms ease-out both;
+}
+
+@keyframes hit-flash {
+  0% {
+    background: #ffdfcf00;
+    box-shadow: inset 0 0 0 0 #ff735e00;
+  }
+  18% {
+    background: #ffdfcf66;
+    box-shadow:
+      inset 0 0 30px 8px #ff735eaa,
+      0 0 32px 8px #ff735eaa;
+  }
+  100% {
+    background: #ffdfcf00;
+    box-shadow: inset 0 0 0 0 #ff735e00;
+  }
+}
+
+.animate-attack-flash {
+  background: radial-gradient(ellipse at 50% 45%, #fff5bdcc, #f47e5266 38%, transparent 76%);
+  animation: attack-flash 680ms ease-out both;
+}
+
+@keyframes attack-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  22% {
+    opacity: 0.95;
+    transform: scale(1.04);
+    filter: brightness(1.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.14);
+    filter: brightness(1);
+  }
+}
+
+.animate-conjure-flash {
+  background: radial-gradient(ellipse at 50% 45%, #e8fff2cc, #7aefcf88 36%, transparent 78%);
+  animation: conjure-flash 420ms ease-out both;
+}
+
+@keyframes conjure-flash {
+  0% {
+    opacity: 0;
+    box-shadow: inset 0 0 0 0 #8affd200;
+  }
+  35% {
+    opacity: 1;
+    box-shadow:
+      inset 0 0 35px 6px #8affd2aa,
+      0 0 34px 8px #8affd288;
+  }
+  100% {
+    opacity: 0;
+    box-shadow: inset 0 0 0 0 #8affd200;
+  }
+}
+
+.animate-orb-flash {
+  background: radial-gradient(ellipse at 85% 28%, #ffc7bccc, #ed8d9188 24%, transparent 58%);
+  animation: orb-flash 460ms ease-out both;
+}
+
+@keyframes orb-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.06);
+    filter: brightness(1.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+.orb-icon-filled {
+  animation: orb-idle 2.6s ease-in-out infinite;
+}
+
+.orb-icon-filled:nth-child(2) {
+  animation-delay: 120ms;
+}
+
+.orb-icon-filled:nth-child(3) {
+  animation-delay: 240ms;
+}
+
+.orb-icon-arriving {
+  animation: orb-arrive 460ms cubic-bezier(0.2, 0.9, 0.25, 1.3) both;
+}
+
+.orb-summon-burst {
+  animation: orb-cluster 460ms ease-out both;
+}
+
+@keyframes orb-idle {
+  0%,
+  100% {
+    filter: brightness(1);
+    transform: scale(1);
+  }
+  50% {
+    filter: brightness(1.25);
+    transform: scale(1.1);
+  }
+}
+
+@keyframes orb-arrive {
+  0% {
+    opacity: 0.3;
+    transform: scale(0.2);
+    filter: brightness(2.2);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.45);
+    filter: brightness(1.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes orb-cluster {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  38% {
+    filter: brightness(1.8) drop-shadow(0 0 10px #ffc6bd);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .active-fighter-glow,
+  .animate-combat-pop,
+  .animate-hit-flash,
+  .animate-attack-flash,
+  .animate-conjure-flash,
+  .animate-orb-flash,
+  .orb-icon-filled,
+  .orb-icon-arriving,
+  .orb-summon-burst {
+    animation: none;
+  }
 }

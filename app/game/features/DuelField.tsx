@@ -26,7 +26,7 @@ import type {
   GameRules,
 } from "../types";
 import type {
-  DamageEvent,
+  CombatEvent,
   Fighter,
   MatchState,
   MoveAnimation,
@@ -98,7 +98,7 @@ function FighterRow({
   targetKey,
   motion,
   classes,
-  damageEvents,
+  combatEvents,
   dragTargetKey,
   onTarget,
   onInspectFighter,
@@ -111,7 +111,7 @@ function FighterRow({
   targetKey?: string;
   motion: MoveAnimation | null;
   classes: ClassDefinition[];
-  damageEvents: DamageEvent[];
+  combatEvents: CombatEvent[];
   dragTargetKey?: string;
   onTarget: (key: string) => void;
   onInspectFighter: (fighter: Fighter) => void;
@@ -120,12 +120,25 @@ function FighterRow({
 }) {
   return (
     <div
-      className={`flex w-full items-start justify-center gap-6 ${side === "enemy" ? "pt-1" : "items-end"}`}
+      className={`relative z-10 flex w-full items-start justify-center gap-6 ${side === "enemy" ? "pt-1" : "items-end"}`}
     >
       {fighters.map((fighter) => {
-        const damageEvent = damageEvents
+        const combatEvent = combatEvents
           .filter((event) => event.fighterKey === fighter.key)
           .slice(-1)[0];
+        const actorMotion =
+          motion?.side === side && motion.actorKey === fighter.key
+            ? motion
+            : null;
+        const actionAnimation: "attack" | "conjure" | "summon" | undefined =
+          actorMotion &&
+          ["whole", "target", "follow", "finish"].includes(actorMotion.phase)
+            ? actorMotion.visual === "attack"
+              ? "attack"
+              : actorMotion.phase === "follow"
+                ? actorMotion.visual
+                : undefined
+            : undefined;
         return (
           <CharacterCard
             key={fighter.key}
@@ -138,8 +151,8 @@ function FighterRow({
               motion?.phase === "target" && motion.targetKey === fighter.key
             }
             definition={classes.find((item) => item.id === fighter.classId)!}
-            damageAmount={damageEvent?.amount}
-            damageEventId={damageEvent?.id}
+            combatEvent={combatEvent}
+            actionAnimation={actionAnimation}
             dragTarget={dragTargetKey === fighter.key}
             onSelect={() => {
               playSound("cursor");
@@ -412,12 +425,7 @@ export function DuelField(props: DuelFieldProps) {
         </aside>
       )}
       <div
-        className="relative grid min-h-0 px-6 pb-3 pt-2"
-        style={{
-          gridTemplateRows: isDragging
-            ? "minmax(0, 1fr) 320px minmax(0, 1fr)"
-            : "minmax(0, 1fr) 0px minmax(0, 1fr)",
-        }}
+        className="relative grid min-h-0 grid-rows-2 px-6 pb-3 pt-2"
       >
         <FieldPile
           label="DECK · E"
@@ -460,7 +468,7 @@ export function DuelField(props: DuelFieldProps) {
             targetKey={selectedEnemy?.key}
             motion={motion}
             classes={classes}
-            damageEvents={match.damageEvents.filter(
+            combatEvents={match.combatEvents.filter(
               (event) => event.side === "enemy",
             )}
             dragTargetKey={dragTargetKey}
@@ -493,9 +501,10 @@ export function DuelField(props: DuelFieldProps) {
           onDrop={(event) => handleDrop(event)}
           className={
             isDragging
-              ? "flex min-h-0 items-center justify-center rounded border border-dashed border-[#e8d28e99] bg-[#d6bd7730] text-[#e8d28e]"
+              ? "absolute inset-x-6 top-1/2 z-0 flex -translate-y-1/2 items-center justify-center rounded border border-dashed border-[#e8d28e99] bg-[#d6bd7730] text-[#e8d28e]"
               : "hidden"
           }
+          style={{ height: 320 }}
         >
           <span className="rounded-full bg-[#102721cc] px-4 py-2 text-[9px] font-bold tracking-[.16em]">
             {isDragging
@@ -517,7 +526,7 @@ export function DuelField(props: DuelFieldProps) {
             targetKey={targetKey}
             motion={motion}
             classes={classes}
-            damageEvents={match.damageEvents.filter(
+            combatEvents={match.combatEvents.filter(
               (event) => event.side === "you",
             )}
             dragTargetKey={dragTargetKey}

@@ -37,10 +37,11 @@ export type EventBuffInstance = {
   roundsLeft: number;
 };
 
-export type DamageEvent = {
+export type CombatEvent = {
   id: string;
   side: SideId;
   fighterKey: string;
+  kind: "damage" | "heal";
   amount: number;
   expiresAt: number;
 };
@@ -57,7 +58,7 @@ export type MatchState = {
   costTax: Record<SideId, boolean>;
   lockedSwitch: Record<SideId, boolean>;
   eventBuffs: EventBuffInstance[];
-  damageEvents: DamageEvent[];
+  combatEvents: CombatEvent[];
 };
 
 export type MoveAnimation = {
@@ -68,4 +69,5 @@ export type MoveAnimation = {
   whole: boolean;
   command: string;
   label: string;
+  visual?: "attack" | "conjure" | "summon";
 };

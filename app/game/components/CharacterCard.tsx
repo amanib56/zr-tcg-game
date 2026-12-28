@@ -1,5 +1,5 @@
 import type { ClassDefinition } from "../types";
-import type { Fighter, SideId } from "../session-types";
+import type { CombatEvent, Fighter, SideId } from "../session-types";
 import { EQUIPMENT } from "../registry";
 
 type CharacterCardProps = {
@@ -10,8 +10,8 @@ type CharacterCardProps = {
   moving: boolean;
   targeting: boolean;
   definition: ClassDefinition;
-  damageAmount?: number;
-  damageEventId?: string;
+  combatEvent?: CombatEvent;
+  actionAnimation?: "attack" | "conjure" | "summon";
   dragTarget?: boolean;
   onSelect: () => void;
   onInspect: () => void;
@@ -27,8 +27,8 @@ export function CharacterCard({
   moving,
   targeting,
   definition,
-  damageAmount,
-  damageEventId,
+  combatEvent,
+  actionAnimation,
   dragTarget,
   onSelect,
   onInspect,
@@ -64,15 +64,33 @@ export function CharacterCard({
         backgroundSize: "cover",
         backgroundPosition: "center 25%",
       } as React.CSSProperties}
-      className={`relative flex aspect-[.64] w-40 shrink-0 flex-col overflow-visible rounded-md border border-[color-mix(in_srgb,var(--accent)_50%,#263c31)] bg-[linear-gradient(160deg,#294b3b,#142b24)] p-2 text-left text-[#eee9dc] shadow-[0_8px_20px_#06140f70] transition-transform duration-300 ${active ? side === "you" ? "-translate-y-4" : "translate-y-4" : ""} ${moving ? side === "you" ? "-translate-y-12 scale-105" : "translate-y-12 scale-105" : ""} ${selected ? "ring-2 ring-[#e4d398]" : ""} ${dragTarget ? "z-20 scale-105 ring-4 ring-[#f0d275] shadow-[0_0_30px_#f0d27599]" : ""} ${targeting ? "animate-pulse" : ""} ${fighter.ko ? "grayscale opacity-40 -rotate-2" : ""}`}
+      className={`relative flex aspect-[.64] w-40 shrink-0 flex-col overflow-visible rounded-md border border-[color-mix(in_srgb,var(--accent)_50%,#263c31)] bg-[linear-gradient(160deg,#294b3b,#142b24)] p-2 text-left text-[#eee9dc] shadow-[0_8px_20px_#06140f70] transition-transform duration-300 ${active ? `active-fighter-glow outline outline-2 outline-offset-2 ${side === "you" ? "-translate-y-4" : "translate-y-4"}` : ""} ${moving ? side === "you" ? "-translate-y-12 scale-105" : "translate-y-12 scale-105" : ""} ${selected ? "ring-2 ring-[#e4d398]" : ""} ${dragTarget ? "z-20 scale-105 ring-4 ring-[#f0d275] shadow-[0_0_30px_#f0d27599]" : ""} ${targeting ? "animate-pulse" : ""} ${fighter.ko ? "grayscale opacity-40 -rotate-2" : ""}`}
     >
-      {damageAmount !== undefined && (
+      {actionAnimation && (
         <span
-          key={damageEventId}
-          aria-label={`${damageAmount} damage`}
-          className="pointer-events-none absolute left-1/2 top-1/2 z-30 grid min-h-20 min-w-20 place-items-center rounded-full border-2 border-[#ffd4be] bg-[#6f302cee] px-5 py-3 font-serif text-4xl font-black text-[#fff0df] shadow-[0_4px_24px_#000c] animate-damage-pop"
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 z-10 rounded-md ${actionAnimation === "attack" ? "animate-attack-flash" : actionAnimation === "conjure" ? "animate-conjure-flash" : "animate-orb-flash"}`}
+        />
+      )}
+      {combatEvent?.kind === "damage" && (
+        <span
+          key={`impact-${combatEvent.id}`}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10 rounded-md animate-hit-flash"
+        />
+      )}
+      {combatEvent && (
+        <span
+          key={combatEvent.id}
+          aria-label={
+            combatEvent.kind === "damage"
+              ? `${combatEvent.amount} damage`
+              : `${combatEvent.amount} HP healed`
+          }
+          className={`pointer-events-none absolute left-1/2 top-1/2 z-30 grid min-h-20 min-w-20 place-items-center rounded-full border-2 px-5 py-3 font-serif text-4xl font-black shadow-[0_4px_24px_#000c] animate-combat-pop ${combatEvent.kind === "damage" ? "border-[#ffd4be] bg-[#6f302cee] text-[#fff0df]" : "border-[#b6f0c7] bg-[#14553cee] text-[#e2ffe9]"}`}
         >
-          −{damageAmount}
+          {combatEvent.kind === "damage" ? "−" : "+"}
+          {combatEvent.amount}
         </span>
       )}
       <div className="relative -mx-1 mb-1 flex min-h-0 flex-1 items-center justify-center overflow-visible border-b border-white/10 bg-[radial-gradient(ellipse_at_50%_46%,color-mix(in_srgb,var(--accent)_20%,transparent),transparent_68%)] text-(--accent)">
@@ -81,8 +99,19 @@ export function CharacterCard({
         <span className="absolute -right-2 -top-2 z-10 flex aspect-square w-14.5 flex-col items-center justify-center rounded-full border border-white/40 bg-[#b6bbb3] text-center text-[#263832] shadow-md">
           <small className="text-[6px] leading-[1.05]">CURRENT<br/>HP</small><b className="font-serif text-sm">{fighter.hp}</b>
         </span>
-        <span className="absolute right-1 top-15.5 z-10 flex flex-col gap-1.5" title={`${fighter.orbs} orbs`}>
-          {Array.from({ length: 3 }, (_, index) => <i key={index} className={`block aspect-square w-5.25 rounded-full border ${index < fighter.orbs ? "border-[#eab5aa] bg-[#d99794] shadow-[inset_0_0_0_2px_#ffe6dc40]" : "border-[#de9e99aa] bg-transparent"}`} />)}
+        <span
+          className={`character-orbs absolute right-1 top-15.5 z-10 flex flex-col gap-1.5 ${actionAnimation === "summon" ? "orb-summon-burst" : ""}`}
+          title={`${fighter.orbs} orbs`}
+        >
+          {Array.from({ length: 3 }, (_, index) => {
+            const filled = index < fighter.orbs;
+            return (
+              <i
+                key={index}
+                className={`orb-icon block aspect-square w-5.25 rounded-full border ${filled ? "orb-icon-filled border-[#eab5aa] bg-[#d99794] shadow-[inset_0_0_0_2px_#ffe6dc40]" : "border-[#de9e99aa] bg-transparent"} ${actionAnimation === "summon" && index === fighter.orbs - 1 ? "orb-icon-arriving" : ""}`}
+              />
+            );
+          })}
         </span>
         {fighter.equipment && <span className="absolute bottom-1 left-1 text-[11px] text-[#e5c779]" title={EQUIPMENT[fighter.equipment].name}>⬡</span>}
       </div>

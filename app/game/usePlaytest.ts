@@ -40,6 +40,29 @@ import {
 } from "./event-system";
 import { playSound, startBattleMusic, stopBattleMusic } from "./audio";
 
+const DAMAGE_EFFECTS: ReadonlySet<EffectId> = new Set([
+  "damage-draw",
+  "damage-any",
+  "damage-all",
+  "familiar",
+  "damage-shield",
+  "damage-forge",
+  "damage-barrier",
+  "elemental-damage",
+  "overload",
+  "damage-lock",
+]);
+
+function commandsDealDamage(commands: EventCommand[]): boolean {
+  return commands.some(
+    (command) =>
+      command.type === "damage" ||
+      (command.type === "if" &&
+        (commandsDealDamage(command.then) ||
+          commandsDealDamage(command.otherwise ?? []))),
+  );
+}
+
 function shuffled<T>(items: T[]): T[] {
   const result = [...items];
   for (let index = result.length - 1; index > 0; index -= 1) {
@@ -130,7 +153,7 @@ function createMatch(
     costTax: { you: false, enemy: false },
     lockedSwitch: { you: false, enemy: false },
     eventBuffs: [],
-    damageEvents: [],
+    combatEvents: [],
   };
   for (const side of ["you", "enemy"] as const)
     runPassiveEvents(state, side, "round-start", undefined, rules, classes);
@@ -367,10 +390,12 @@ function executeEventCommands(
         const maxHp =
           classes.find((item) => item.id === target.fighter.classId)?.hp ??
           target.fighter.hp;
-        target.fighter.hp = Math.min(
-          maxHp,
-          target.fighter.hp + Math.max(0, command.amount),
+        const healed = Math.min(
+          Math.max(0, maxHp - target.fighter.hp),
+          Math.max(0, command.amount),
         );
+        target.fighter.hp += healed;
+        recordCombatEvent(state, target.side, target.fighter, "heal", healed);
       } else if (command.type === "shield") {
         target.fighter.shield = Math.min(
           rules.shieldCap,
@@ -445,6 +470,25 @@ function runPassiveEvents(
   }
 }
 
+function recordCombatEvent(
+  state: MatchState,
+  side: SideId,
+  fighter: Fighter,
+  kind: "damage" | "heal",
+  amount: number,
+) {
+  if (amount <= 0) return;
+  const now = Date.now();
+  state.combatEvents.push({
+    id: `${now}-${state.combatEvents.length}`,
+    side,
+    fighterKey: fighter.key,
+    kind,
+    amount,
+    expiresAt: now + 2000,
+  });
+}
+
 function dealDamage(
   state: MatchState,
   side: SideId,
@@ -461,16 +505,7 @@ function dealDamage(
         1)
       : 0;
   let damage = Math.max(0, amount - reduction);
-  if (damage > 0) {
-    const now = Date.now();
-    state.damageEvents.push({
-      id: `${now}-${state.damageEvents.length}`,
-      side,
-      fighterKey: fighter.key,
-      amount: damage,
-      expiresAt: now + 2000,
-    });
-  }
+  recordCombatEvent(state, side, fighter, "damage", damage);
   const absorbed = Math.min(fighter.shield, damage);
   fighter.shield -= absorbed;
   damage -= absorbed;
@@ -638,12 +673,17 @@ function applyEffect(
         own.fighters.find(
           (fighter) => fighter.key === targetKey && !fighter.ko,
         ) ?? user;
-      if (recipient)
-        recipient.hp = Math.min(
+      if (recipient) {
+        const maxHp =
           classes.find((item) => item.id === recipient.classId)?.hp ??
-            recipient.hp,
-          recipient.hp + values.amount,
+          recipient.hp;
+        const healed = Math.min(
+          Math.max(0, maxHp - recipient.hp),
+          Math.max(0, values.amount),
         );
+        recipient.hp += healed;
+        recordCombatEvent(state, side, recipient, "heal", healed);
+      }
       state.log.unshift(`${label} restores ${values.amount} health.`);
       break;
     }
@@ -1148,31 +1188,31 @@ export function usePlaytest() {
   }, []);
 
   useEffect(() => {
-    const events = match?.damageEvents;
+    const events = match?.combatEvents;
     if (!events?.length) return;
     const expiresAt = Math.min(...events.map((event) => event.expiresAt));
     const timer = window.setTimeout(() => {
       setMatch((current) => {
         if (!current) return current;
-        const remaining = current.damageEvents.filter(
+        const remaining = current.combatEvents.filter(
           (event) => event.expiresAt > Date.now(),
         );
-        return remaining.length === current.damageEvents.length
+        return remaining.length === current.combatEvents.length
           ? current
-          : { ...current, damageEvents: remaining };
+          : { ...current, combatEvents: remaining };
       });
     }, Math.max(0, expiresAt - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [match?.damageEvents]);
+  }, [match?.combatEvents]);
 
-  const playedDamageEvents = useRef(new Set<string>());
+  const playedCombatEvents = useRef(new Set<string>());
   useEffect(() => {
-    for (const event of match?.damageEvents ?? []) {
-      if (playedDamageEvents.current.has(event.id)) continue;
-      playedDamageEvents.current.add(event.id);
-      playSound("hit");
+    for (const event of match?.combatEvents ?? []) {
+      if (playedCombatEvents.current.has(event.id)) continue;
+      playedCombatEvents.current.add(event.id);
+      playSound(event.kind === "heal" ? "recovery" : "hit");
     }
-  }, [match?.damageEvents]);
+  }, [match?.combatEvents]);
 
   const runAction = useCallback(
     (side: SideId, command: string, selectedTarget?: string) => {
@@ -1223,6 +1263,22 @@ export function usePlaytest() {
         effect = classDefinition.conjureEffect;
       if (command.startsWith("card:"))
         effect = cards.find((card) => card.id === command.slice(5))?.effect;
+      const actionCommands =
+        playedCard?.events ??
+        (command === "signature"
+          ? classDefinition?.signatureEvents
+          : command === "conjure"
+            ? classDefinition?.conjureEvents
+            : undefined);
+      const visual: MoveAnimation["visual"] =
+        command === "conjure"
+          ? "conjure"
+          : command === "summon"
+            ? "summon"
+            : (effect !== undefined && DAMAGE_EFFECTS.has(effect)) ||
+                (actionCommands && commandsDealDamage(actionCommands))
+              ? "attack"
+              : undefined;
       const whole = effect === "damage-all" || effect === "damage-shield";
       const cardName = command.startsWith("card:")
         ? playedCard?.name
@@ -1248,13 +1304,12 @@ export function usePlaytest() {
         whole,
         command,
         label,
+        visual,
       });
       const later = (delay: number, callback: () => void) =>
         motionTimers.current.push(window.setTimeout(callback, delay));
       if (playedCard)
         later(previewDelay, () => setCardPreview(null));
-      if (playedCard?.effect === "heal")
-        later(previewDelay + 560, () => playSound("recovery"));
       if (
         playedCard?.effect === "shield" ||
         playedCard?.effect === "damage-shield" ||
