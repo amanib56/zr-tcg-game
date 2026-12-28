@@ -17,17 +17,11 @@ type DeckWorkshopProps = {
   cards: CardDefinition[];
   team: ClassId[];
   enemyTeam: ClassId[];
-  startingClass: ClassId | null;
-  enemyStartingClass: ClassId | null;
   deck: string[];
   aiDifficulty: AiDifficulty;
   aiPersonality: AiPersonality;
   rules: GameRules;
   onToggleClass: (side: "you" | "enemy", id: ClassId) => void;
-  onStartingClass: (
-    side: "you" | "enemy",
-    id: ClassId | null,
-  ) => void;
   onAddCard: (id: string) => void;
   onRemoveCard: (id: string) => void;
   onAiDifficulty: (value: AiDifficulty) => void;
@@ -93,14 +87,11 @@ export function DeckWorkshop({
   cards,
   team,
   enemyTeam,
-  startingClass,
-  enemyStartingClass,
   deck,
   aiDifficulty,
   aiPersonality,
   rules,
   onToggleClass,
-  onStartingClass,
   onAddCard,
   onRemoveCard,
   onAiDifficulty,
@@ -128,16 +119,8 @@ export function DeckWorkshop({
   const isReady =
     team.length === rules.teamSize &&
     enemyTeam.length === rules.teamSize &&
-    startingClass !== null &&
-    team.includes(startingClass) &&
-    enemyStartingClass !== null &&
-    enemyTeam.includes(enemyStartingClass) &&
     deck.length === rules.deckSize;
-  const teamSelect = (
-    side: "you" | "enemy",
-    selected: ClassId[],
-    starting: ClassId | null,
-  ) => (
+  const teamSelect = (side: "you" | "enemy", selected: ClassId[]) => (
     <section>
       <header className="mb-3 flex items-end justify-between">
         <div>
@@ -150,9 +133,6 @@ export function DeckWorkshop({
         </div>
         <span className="text-xs text-[#aeb7a7]">
           {selected.length}/{rules.teamSize}
-          <span className="ml-3 text-[#d3c181]">
-            Start: {starting ? classById(starting).name : "choose"}
-          </span>
         </span>
       </header>
       <div className="flex gap-3 overflow-x-auto pb-2">
@@ -163,16 +143,14 @@ export function DeckWorkshop({
               <button
                 type="button"
                 onClick={() => onToggleClass(side, definition.id)}
-                style={{
-                  "--accent": definition.accent,
-                  backgroundImage: `linear-gradient(180deg, #10251f1c 0%, #10251f38 42%, #10251ff2 100%), url("/images/classes/${definition.name}.png")`,
-                  backgroundSize: "cover",
-                  backgroundPosition: "center 25%",
-                } as React.CSSProperties}
+                style={{ "--accent": definition.accent } as React.CSSProperties}
                 aria-label={`${definition.name}, ${definition.hp} HP${selectionOrder ? `, selection order ${selectionOrder}` : ""}`}
                 aria-pressed={selectionOrder > 0}
-                className={`group relative flex h-full w-full flex-col justify-end overflow-hidden rounded border p-3 text-left text-[#eee9dc] shadow-[0_6px_16px_#0008] transition hover:-translate-y-1 ${selectionOrder ? "border-[#e3cf8d] ring-2 ring-[#e3cf8d70]" : "border-[#ffffff30]"}`}
+                className={`group relative flex h-full w-full flex-col justify-end overflow-hidden rounded border bg-[linear-gradient(160deg,#294b3b,#142b24)] p-3 text-left text-[#eee9dc] shadow-[0_6px_16px_#0008] transition hover:-translate-y-1 ${selectionOrder ? "border-[#e3cf8d] ring-2 ring-[#e3cf8d70]" : "border-[#ffffff30]"}`}
               >
+                <span className="pointer-events-none absolute inset-0 grid place-items-center font-serif text-8xl text-(--accent) opacity-30">
+                  {definition.emblem}
+                </span>
                 <span className="absolute left-2 top-2 grid size-8 place-items-center rounded-full border border-[#e3cf8d] bg-[#10251fe8] font-serif text-sm font-bold text-[#f1dfaa]">
                   {selectionOrder || "+"}
                 </span>
@@ -183,22 +161,6 @@ export function DeckWorkshop({
                   {definition.hp} HP
                 </span>
               </button>
-              {selectionOrder > 0 && (
-                <button
-                  type="button"
-                  aria-label={`${starting === definition.id ? "Clear" : "Set"} ${definition.name} as starting character`}
-                  aria-pressed={starting === definition.id}
-                  onClick={() =>
-                    onStartingClass(
-                      side,
-                      starting === definition.id ? null : definition.id,
-                    )
-                  }
-                  className={`absolute right-1 top-1 rounded border px-1.5 py-1 text-[8px] font-bold tracking-wider shadow ${starting === definition.id ? "border-[#f1dfaa] bg-[#d6bd77] text-[#263d32]" : "border-[#e3cf8d80] bg-[#10251fe8] text-[#f1dfaa] hover:bg-[#31513e]"}`}
-                >
-                  {starting === definition.id ? "STARTS" : "START"}
-                </button>
-              )}
             </div>
           );
         })}
@@ -216,8 +178,8 @@ export function DeckWorkshop({
             </p>
             <h1 className="font-serif text-4xl">Prepare for battle</h1>
             <p className="mt-2 text-sm text-[#aeb7a7]">
-              Choose your teams and deck, then set a START character for each
-              side.
+              Choose your teams and deck. You will choose each side&apos;s
+              starting character on the battle field.
             </p>
           </div>
           <button
@@ -232,8 +194,8 @@ export function DeckWorkshop({
 
         <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-8">
-            {teamSelect("you", team, startingClass)}
-            {teamSelect("enemy", enemyTeam, enemyStartingClass)}
+            {teamSelect("you", team)}
+            {teamSelect("enemy", enemyTeam)}
             <section className="rounded border border-[#ffffff20] bg-[#152d26] p-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>

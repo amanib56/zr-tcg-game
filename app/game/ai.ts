@@ -8,6 +8,7 @@ import type {
   EventCondition,
   EventTarget,
   EventTeam,
+  ClassId,
   GameRules,
 } from "./types";
 import type { Fighter, MatchState, SideId } from "./session-types";
@@ -447,6 +448,137 @@ function modeForCard(card: CardDefinition): AiMode {
   return card.kind === "equipment" || card.kind === "support"
     ? "setup"
     : "attack";
+}
+
+type StartingProfile = { attack: number; defense: number; setup: number };
+
+function scoreStartingCommands(commands: EventCommand[]): StartingProfile {
+  const score: StartingProfile = { attack: 0, defense: 0, setup: 0 };
+  for (const command of commands) {
+    if (command.type === "if") {
+      const thenScore = scoreStartingCommands(command.then);
+      const elseScore = scoreStartingCommands(command.otherwise ?? []);
+      score.attack += (thenScore.attack + elseScore.attack) / 2;
+      score.defense += (thenScore.defense + elseScore.defense) / 2;
+      score.setup += (thenScore.setup + elseScore.setup) / 2;
+    } else if (command.type === "damage") score.attack += command.amount;
+    else if (command.type === "heal" || command.type === "shield")
+      score.defense += command.amount;
+    else if (
+      command.type === "draw" ||
+      command.type === "orbs" ||
+      command.type === "pips"
+    )
+      score.setup += command.amount;
+    else if (command.type === "buff")
+      score[command.stat === "damage" ? "attack" : "setup"] += command.amount;
+    else if (command.type === "fast-switch" || command.type === "equip")
+      score.setup += 1;
+  }
+  return score;
+}
+
+function scoreStartingEffect(
+  effect: CardDefinition["effect"],
+  amount: number,
+  secondary: number,
+): StartingProfile {
+  if (
+    effect === "damage-all" ||
+    effect === "damage-draw" ||
+    effect === "damage-any" ||
+    effect === "familiar" ||
+    effect === "damage-forge" ||
+    effect === "elemental-damage" ||
+    effect === "overload" ||
+    effect === "damage-lock" ||
+    effect === "bonus-damage"
+  )
+    return {
+      attack: amount,
+      defense: 0,
+      setup: effect === "damage-draw" ? 0.75 : 0,
+    };
+  if (effect === "damage-shield" || effect === "damage-barrier")
+    return { attack: amount, defense: secondary, setup: 0 };
+  if (effect === "heal" || effect === "shield")
+    return { attack: 0, defense: amount, setup: 0 };
+  if (
+    effect === "draw" ||
+    effect === "orb-transfer" ||
+    effect === "conjure-pip" ||
+    effect === "free-switch"
+  )
+    return { attack: 0, defense: 0, setup: amount };
+  return { attack: 0, defense: 0, setup: 0 };
+}
+
+export function chooseAiStartingClass(
+  team: ClassId[],
+  classes: ClassDefinition[],
+  difficulty: AiDifficulty,
+  personality: AiPersonality,
+): ClassId {
+  const candidates = team.flatMap((id) => {
+    const definition = classes.find((item) => item.id === id);
+    if (!definition) return [];
+
+    const signature = definition.signatureEvents?.length
+      ? scoreStartingCommands(definition.signatureEvents)
+      : scoreStartingEffect(
+          definition.signatureEffect,
+          definition.signatureValues.amount,
+          definition.signatureValues.secondary,
+        );
+    const conjure = definition.conjureEvents?.length
+      ? scoreStartingCommands(definition.conjureEvents)
+      : scoreStartingEffect(
+          definition.conjureEffect,
+          definition.conjureValues.amount,
+          definition.conjureValues.secondary,
+        );
+    const passive = scoreStartingCommands(
+      (definition.passiveEvents ?? [])
+        .filter((page) => page.trigger === "round-start")
+        .flatMap((page) => page.commands),
+    );
+    const attack = signature.attack * 0.65 + conjure.attack * 0.35;
+    const defense =
+      definition.hp * 0.08 +
+      signature.defense * 0.65 +
+      conjure.defense * 0.35;
+    const setup =
+      signature.setup * 0.65 + conjure.setup * 0.35 + passive.setup;
+    const weights = {
+      balanced: { attack: 1, defense: 1, setup: 1 },
+      aggressive: { attack: 1.4, defense: 0.7, setup: 0.8 },
+      cautious: { attack: 0.75, defense: 1.5, setup: 1 },
+      setup: { attack: 0.8, defense: 1, setup: 1.4 },
+      clueless: { attack: 1, defense: 1, setup: 1 },
+    }[personality];
+    const noise = { easy: 2.8, normal: 1.2, hard: 0.45, expert: 0.08 }[
+      difficulty
+    ];
+
+    return [
+      {
+        id,
+        score:
+          attack * weights.attack +
+          defense * weights.defense +
+          setup * weights.setup +
+          (Math.random() - 0.5) * noise,
+      },
+    ];
+  });
+
+  if (!candidates.length)
+    throw new Error("The rival team has no valid starting character.");
+  if (personality === "clueless")
+    return candidates[Math.floor(Math.random() * candidates.length)]!.id;
+
+  candidates.sort((left, right) => right.score - left.score);
+  return candidates[0]!.id;
 }
 
 export function chooseAiAction(

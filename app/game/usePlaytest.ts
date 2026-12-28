@@ -9,7 +9,7 @@ import {
   classById,
 } from "./registry";
 import { buildDeck, type MatchupSummary } from "./engine";
-import { chooseAiAction } from "./ai";
+import { chooseAiAction, chooseAiStartingClass } from "./ai";
 import type {
   AiDifficulty,
   AiPersonality,
@@ -38,6 +38,7 @@ import {
   getCardTargetMode,
   getEventBuffAmount,
 } from "./event-system";
+import { playSound, startBattleMusic, stopBattleMusic } from "./audio";
 
 function shuffled<T>(items: T[]): T[] {
   const result = [...items];
@@ -982,7 +983,7 @@ function takeAction(
 }
 
 export function usePlaytest() {
-  const [view, setView] = useState<ViewId>("deck");
+  const [view, setViewState] = useState<ViewId>("deck");
   const [rules, setRules] = useState<GameRules>(DEFAULT_RULES);
   const [classes, setClasses] = useState<ClassDefinition[]>(CLASS_DEFINITIONS);
   const [cards, setCards] = useState<CardDefinition[]>(CARD_DEFINITIONS);
@@ -1047,8 +1048,6 @@ export function usePlaytest() {
             deck?: string[];
             youTeam?: ClassId[];
             enemyTeam?: ClassId[];
-            youStartingClass?: ClassId | null;
-            enemyStartingClass?: ClassId | null;
             aiDifficulty?: AiDifficulty;
             aiPersonality?: AiPersonality;
           };
@@ -1087,10 +1086,6 @@ export function usePlaytest() {
           if (parsed.deck) setDeckList(parsed.deck);
           if (parsed.youTeam?.length) setYouTeam(parsed.youTeam);
           if (parsed.enemyTeam?.length) setEnemyTeam(parsed.enemyTeam);
-          if (parsed.youStartingClass)
-            setYouStartingClass(parsed.youStartingClass);
-          if (parsed.enemyStartingClass)
-            setEnemyStartingClass(parsed.enemyStartingClass);
           if (parsed.aiDifficulty) setAiDifficulty(parsed.aiDifficulty);
           if (parsed.aiPersonality) setAiPersonality(parsed.aiPersonality);
         }
@@ -1113,8 +1108,6 @@ export function usePlaytest() {
           deck: deckList,
           youTeam,
           enemyTeam,
-          youStartingClass,
-          enemyStartingClass,
           aiDifficulty,
           aiPersonality,
         }),
@@ -1126,8 +1119,6 @@ export function usePlaytest() {
     deckList,
     youTeam,
     enemyTeam,
-    youStartingClass,
-    enemyStartingClass,
     aiDifficulty,
     aiPersonality,
     loaded,
@@ -1148,6 +1139,14 @@ export function usePlaytest() {
     [],
   );
 
+  useEffect(() => () => stopBattleMusic(), []);
+
+  const setView = useCallback((nextView: ViewId) => {
+    if (nextView === "arena") startBattleMusic();
+    else stopBattleMusic();
+    setViewState(nextView);
+  }, []);
+
   useEffect(() => {
     const events = match?.damageEvents;
     if (!events?.length) return;
@@ -1166,6 +1165,15 @@ export function usePlaytest() {
     return () => window.clearTimeout(timer);
   }, [match?.damageEvents]);
 
+  const playedDamageEvents = useRef(new Set<string>());
+  useEffect(() => {
+    for (const event of match?.damageEvents ?? []) {
+      if (playedDamageEvents.current.has(event.id)) continue;
+      playedDamageEvents.current.add(event.id);
+      playSound("hit");
+    }
+  }, [match?.damageEvents]);
+
   const runAction = useCallback(
     (side: SideId, command: string, selectedTarget?: string) => {
       if (!match || match.turn !== side || match.winner || motion) return;
@@ -1178,6 +1186,13 @@ export function usePlaytest() {
       const playedCard = command.startsWith("card:")
         ? cards.find((card) => card.id === command.slice(5))
         : undefined;
+      if (playedCard)
+        playSound(playedCard.kind === "ability" ? "spell" : "card");
+      else if (command === "signature") playSound("signature");
+      else if (command === "conjure") playSound("conjure");
+      else if (command === "summon") playSound("orb");
+      else if (command === "switch") playSound("cursorAlt");
+      else if (command === "end") playSound("confirm");
       const targetMode = playedCard
         ? getCardTargetMode(playedCard)
         : undefined;
@@ -1188,7 +1203,7 @@ export function usePlaytest() {
           : targetMode === "self"
             ? actor?.key
             : activeFighter(match, other)?.key);
-      const previewDelay = playedCard ? 4000 : 0;
+      const previewDelay = playedCard ? 2000 : 0;
       setCardPreview(
         playedCard
           ? {
@@ -1238,6 +1253,21 @@ export function usePlaytest() {
         motionTimers.current.push(window.setTimeout(callback, delay));
       if (playedCard)
         later(previewDelay, () => setCardPreview(null));
+      if (playedCard?.effect === "heal")
+        later(previewDelay + 560, () => playSound("recovery"));
+      if (
+        playedCard?.effect === "shield" ||
+        playedCard?.effect === "damage-shield" ||
+        playedCard?.effect === "damage-barrier"
+      )
+        later(previewDelay + 560, () => playSound("shield"));
+      if (playedCard?.effect === "draw")
+        later(previewDelay + 560, () => playSound("draw"));
+      if (
+        playedCard?.effect === "orb-transfer" ||
+        playedCard?.effect === "conjure-pip"
+      )
+        later(previewDelay + 560, () => playSound("boost"));
       later(previewDelay + 210, () =>
         setMotion((current) => current && { ...current, phase: "whole" }),
       );
@@ -1315,6 +1345,40 @@ export function usePlaytest() {
     runAction,
   ]);
 
+  const prepareBattle = useCallback(() => {
+    if (
+      youTeam.length !== rules.teamSize ||
+      enemyTeam.length !== rules.teamSize ||
+      deckList.length !== rules.deckSize
+    )
+      return;
+    const enemyStarter = chooseAiStartingClass(
+      enemyTeam,
+      classes,
+      aiDifficulty,
+      aiPersonality,
+    );
+    playSound("decision");
+    setMatch(null);
+    setYouStartingClass(null);
+    setEnemyStartingClass(enemyStarter);
+    setMulliganMode(false);
+    setMulliganSelection([]);
+    setTargetKey(undefined);
+    setMotion(null);
+    setCardPreview(null);
+    setView("arena");
+  }, [
+    youTeam,
+    enemyTeam,
+    deckList.length,
+    rules,
+    classes,
+    aiDifficulty,
+    aiPersonality,
+    setView,
+  ]);
+
   const begin = useCallback(() => {
     if (
       youTeam.length !== rules.teamSize ||
@@ -1326,6 +1390,7 @@ export function usePlaytest() {
       deckList.length !== rules.deckSize
     )
       return;
+    playSound("battleStart");
     setMatch(
       createMatch(
         youTeam,
@@ -1353,6 +1418,7 @@ export function usePlaytest() {
     rules,
     classes,
     cards,
+    setView,
   ]);
   const act = useCallback(
     (command: string, target = targetKey) => runAction("you", command, target),
@@ -1376,6 +1442,7 @@ export function usePlaytest() {
   );
   const toggleClass = useCallback(
     (side: SideId, id: ClassId) => {
+      playSound("cursor");
       const current = side === "you" ? youTeam : enemyTeam;
       const next = current.includes(id)
         ? current.length > 1
@@ -1417,6 +1484,7 @@ export function usePlaytest() {
     (side: SideId, id: ClassId | null) => {
       const team = side === "you" ? youTeam : enemyTeam;
       if (id && !team.includes(id)) return;
+      if (id) playSound("select");
       if (side === "you") setYouStartingClass(id);
       else setEnemyStartingClass(id);
     },
@@ -1678,7 +1746,9 @@ export function usePlaytest() {
       ? `${match.winner === "you" ? "VICTORY" : match.winner === "enemy" ? "DEFEAT" : "DRAW"} · ${match.round} ROUNDS`
       : match
         ? match.log[0]
-        : "The field is set. Choose your three classes, then begin the duel.");
+        : youStartingClass && enemyStartingClass
+          ? `You start with ${classById(youStartingClass).name}; the AI starts with ${classById(enemyStartingClass).name}.`
+          : `Choose your starting character. The AI starts with ${enemyStartingClass ? classById(enemyStartingClass).name : "a character"}.`);
 
   return {
     view,
@@ -1710,6 +1780,7 @@ export function usePlaytest() {
     loaded,
     deck,
     actions,
+    prepareBattle,
     begin,
     act,
     playCard,

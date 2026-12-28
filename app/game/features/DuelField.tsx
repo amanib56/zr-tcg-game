@@ -33,11 +33,14 @@ import type {
   SideId,
 } from "../session-types";
 import { DuelToolbar } from "../components/DuelToolbar";
+import { playSound } from "../audio";
 
 type DuelFieldProps = {
   match: MatchState | null;
   youTeam: ClassId[];
   enemyTeam: ClassId[];
+  youStartingClass: ClassId | null;
+  enemyStartingClass: ClassId | null;
   classes: ClassDefinition[];
   cards: CardDefinition[];
   rules: GameRules;
@@ -53,6 +56,7 @@ type DuelFieldProps = {
   actions: ActionItem[];
   message: string;
   onBegin: () => void;
+  onChooseStartingClass: (side: SideId, classId: ClassId) => void;
   onEnd: () => void;
   onTarget: (key?: string) => void;
   onPlayCard: (index: number, targetKey?: string) => void;
@@ -137,7 +141,10 @@ function FighterRow({
             damageAmount={damageEvent?.amount}
             damageEventId={damageEvent?.id}
             dragTarget={dragTargetKey === fighter.key}
-            onSelect={() => onTarget(fighter.key)}
+            onSelect={() => {
+              playSound("cursor");
+              onTarget(fighter.key);
+            }}
             onInspect={() => onInspectFighter(fighter)}
             onDragTarget={onDragTarget}
             onDropCard={onDropCard}
@@ -148,22 +155,53 @@ function FighterRow({
   );
 }
 
-function SetupRow({ team, side }: { team: ClassId[]; side: SideId }) {
+function SetupRow({
+  team,
+  side,
+  startingClass,
+  selectable,
+  onChooseStartingClass,
+}: {
+  team: ClassId[];
+  side: SideId;
+  startingClass: ClassId | null;
+  selectable: boolean;
+  onChooseStartingClass: (side: SideId, classId: ClassId) => void;
+}) {
   return (
     <div
       className={`flex w-full items-start justify-center gap-6 ${side === "enemy" ? "pt-1" : "items-end"}`}
     >
       {team.map((id) => (
-        <div
+        <button
+          type="button"
+          data-character-card
+          aria-label={
+            selectable
+              ? `Choose ${classById(id).name} as your starting character`
+              : `${classById(id).name}${startingClass === id ? ", selected by the AI to start" : ", on the rival team"}`
+          }
+          aria-pressed={startingClass === id}
+          disabled={!selectable}
+          onClick={() => onChooseStartingClass(side, id)}
           key={id}
           style={{ "--accent": classById(id).accent } as React.CSSProperties}
-          className="relative flex aspect-[.64] w-40 shrink-0 flex-col items-center justify-center rounded-md border border-[color-mix(in_srgb,var(--accent)_50%,#263c31)] bg-[linear-gradient(160deg,#294b3b,#142b24)] text-(--accent) shadow-[0_8px_20px_#06140f70]"
+          className={`relative flex aspect-[.64] w-40 shrink-0 flex-col items-center justify-center rounded-md border bg-[linear-gradient(160deg,#294b3b,#142b24)] text-(--accent) shadow-[0_8px_20px_#06140f70] transition ${selectable ? "hover:-translate-y-1" : "cursor-default"} ${startingClass === id ? "border-[#f1dfaa] ring-2 ring-[#f1dfaa90]" : "border-[color-mix(in_srgb,var(--accent)_50%,#263c31)]"}`}
         >
           <span className="font-serif text-7xl">{classById(id).emblem}</span>
           <b className="absolute bottom-8 font-serif text-sm text-[#eee9dc]">
             {classById(id).name}
           </b>
-        </div>
+          <span className="absolute bottom-2 text-[8px] font-bold tracking-[.15em] text-[#f1dfaa]">
+            {startingClass === id
+              ? selectable
+                ? "STARTING ACTIVE"
+                : "AI STARTER"
+              : selectable
+                ? "CHOOSE START"
+                : "BENCHED"}
+          </span>
+        </button>
       ))}
     </div>
   );
@@ -174,6 +212,8 @@ export function DuelField(props: DuelFieldProps) {
     match,
     youTeam,
     enemyTeam,
+    youStartingClass,
+    enemyStartingClass,
     classes,
     cards,
     rules,
@@ -189,6 +229,7 @@ export function DuelField(props: DuelFieldProps) {
     actions,
     message,
     onBegin,
+    onChooseStartingClass,
     onEnd,
     onTarget,
     onPlayCard,
@@ -370,7 +411,14 @@ export function DuelField(props: DuelFieldProps) {
           </p>
         </aside>
       )}
-      <div className="relative grid min-h-0 grid-rows-[minmax(0,1fr)_64px_minmax(0,1fr)] px-6 pb-3 pt-2">
+      <div
+        className="relative grid min-h-0 px-6 pb-3 pt-2"
+        style={{
+          gridTemplateRows: isDragging
+            ? "minmax(0, 1fr) 320px minmax(0, 1fr)"
+            : "minmax(0, 1fr) 0px minmax(0, 1fr)",
+        }}
+      >
         <FieldPile
           label="DECK · E"
           count={enemy?.deck.length ?? deck.length}
@@ -424,7 +472,13 @@ export function DuelField(props: DuelFieldProps) {
             }
           />
         ) : (
-          <SetupRow team={enemyTeam} side="enemy" />
+          <SetupRow
+            team={enemyTeam}
+            side="enemy"
+            startingClass={enemyStartingClass}
+            selectable={false}
+            onChooseStartingClass={onChooseStartingClass}
+          />
         )}
         <div
           aria-label="Drop a card here to play it on the selected rival"
@@ -437,7 +491,11 @@ export function DuelField(props: DuelFieldProps) {
             else setDragTargetKey(undefined);
           }}
           onDrop={(event) => handleDrop(event)}
-          className={`flex min-h-0 items-center justify-center rounded border border-dashed transition-colors ${isDragging ? "border-[#e8d28e99] bg-[#d6bd7715] text-[#e8d28e]" : "border-transparent text-transparent"}`}
+          className={
+            isDragging
+              ? "flex min-h-0 items-center justify-center rounded border border-dashed border-[#e8d28e99] bg-[#d6bd7730] text-[#e8d28e]"
+              : "hidden"
+          }
         >
           <span className="rounded-full bg-[#102721cc] px-4 py-2 text-[9px] font-bold tracking-[.16em]">
             {isDragging
@@ -448,7 +506,7 @@ export function DuelField(props: DuelFieldProps) {
                   : draggedTargetMode === "all"
                     ? "DROP TO PLAY · ALL AFFECTED"
                     : "DROP TO PLAY · NO TARGET"
-              : "DRAG A CARD HERE TO PLAY"}
+              : "DROP A CARD HERE TO PLAY"}
           </span>
         </div>
         {match && you ? (
@@ -471,13 +529,25 @@ export function DuelField(props: DuelFieldProps) {
             }
           />
         ) : (
-          <SetupRow team={youTeam} side="you" />
+          <SetupRow
+            team={youTeam}
+            side="you"
+            startingClass={youStartingClass}
+            selectable
+            onChooseStartingClass={onChooseStartingClass}
+          />
         )}
         <BattleMessage
           text={motion?.label ?? message}
           visible={!match || messageVisible}
           action={
-            !match ? { label: "BEGIN DUEL ↗", onUse: onBegin } : undefined
+            !match
+              ? {
+                  label: "BEGIN DUEL ↗",
+                  onUse: onBegin,
+                  disabled: !youStartingClass,
+                }
+              : undefined
           }
         />
         <ActionRail actions={actions} />
@@ -494,7 +564,10 @@ export function DuelField(props: DuelFieldProps) {
           selected={mulliganSelection}
           mulliganMode={mulliganMode}
           onPlay={onPlayCard}
-          onInspectCard={(card, cost) => setCardInspection({ card, cost })}
+          onInspectCard={(card, cost) => {
+            playSound("cursorAlt");
+            setCardInspection({ card, cost });
+          }}
           onDragStart={(index) => {
             const cardId = you?.hand[index];
             const card = cardId && cards.find((item) => item.id === cardId);
@@ -572,7 +645,10 @@ export function DuelField(props: DuelFieldProps) {
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
-                onClick={() => setPendingPlay(undefined)}
+                  onClick={() => {
+                    playSound("cancel");
+                    setPendingPlay(undefined);
+                  }}
                 className="rounded border border-[#263d3255] px-4 py-2 text-xs font-bold tracking-wider"
               >
                 CANCEL
@@ -580,6 +656,7 @@ export function DuelField(props: DuelFieldProps) {
               <button
                 type="button"
                 onClick={() => {
+                  playSound("confirm");
                   onPlayCard(pendingPlay.index, pendingPlay.targetKey);
                   setPendingPlay(undefined);
                 }}
@@ -595,8 +672,10 @@ export function DuelField(props: DuelFieldProps) {
         <div
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget)
+            if (event.target === event.currentTarget) {
+              playSound("cancelAlt");
               setCardInspection(undefined);
+            }
           }}
           className="fixed inset-0 z-[90] grid place-items-center bg-[#020806e8] p-4 backdrop-blur-md"
         >
@@ -611,9 +690,8 @@ export function DuelField(props: DuelFieldProps) {
                 "--accent": cardInspection.card.classId
                   ? classById(cardInspection.card.classId).accent
                   : "#c7a86c",
-                backgroundImage: cardInspection.card.classId
-                  ? `linear-gradient(180deg, #10251f30 0%, #10251f45 42%, #10251ff2 100%), url("/images/classes/${classById(cardInspection.card.classId).name}.png")`
-                  : "radial-gradient(ellipse at 50% 35%, #c3b48155, transparent 48%), linear-gradient(155deg, #294b3b, #142b24)",
+                backgroundImage:
+                  "radial-gradient(ellipse at 50% 35%, #c3b48155, transparent 48%), linear-gradient(155deg, #294b3b, #142b24)",
                 backgroundSize: "cover",
                 backgroundPosition: "center 25%",
               } as React.CSSProperties}
@@ -630,11 +708,13 @@ export function DuelField(props: DuelFieldProps) {
                   ◉ {cardInspection.cost}
                 </span>
               </div>
-              {!cardInspection.card.classId && (
-                <span className="absolute inset-0 grid place-items-center font-serif text-8xl text-[#e2d09a99] drop-shadow-[0_8px_18px_#000b]">
-                  {cardInspection.card.kind === "equipment" ? "⬡" : "✦"}
-                </span>
-              )}
+              <span className="absolute inset-0 grid place-items-center font-serif text-8xl text-(--accent) opacity-75 drop-shadow-[0_8px_18px_#000b]">
+                {cardInspection.card.classId
+                  ? classById(cardInspection.card.classId).emblem
+                  : cardInspection.card.kind === "equipment"
+                    ? "⬡"
+                    : "✦"}
+              </span>
               <div className="relative">
                 <p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#e2d09a]">
                   {cardInspection.card.kind} card
@@ -663,7 +743,10 @@ export function DuelField(props: DuelFieldProps) {
                 <button
                   type="button"
                   aria-label="Close card details"
-                  onClick={() => setCardInspection(undefined)}
+                  onClick={() => {
+                    playSound("cancelAlt");
+                    setCardInspection(undefined);
+                  }}
                   className="grid size-9 shrink-0 place-items-center rounded-full border border-white/20 text-lg text-[#e7d8a8] hover:bg-white/10"
                 >
                   ×
@@ -712,8 +795,10 @@ export function DuelField(props: DuelFieldProps) {
         <div
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget)
+            if (event.target === event.currentTarget) {
+              playSound("cancelAlt");
               setFighterInspection(undefined);
+            }
           }}
           className="fixed inset-0 z-[90] grid place-items-center bg-[#020806e8] p-4 backdrop-blur-md"
         >
@@ -761,7 +846,10 @@ export function DuelField(props: DuelFieldProps) {
                 <button
                   type="button"
                   aria-label="Close character details"
-                  onClick={() => setFighterInspection(undefined)}
+                  onClick={() => {
+                    playSound("cancelAlt");
+                    setFighterInspection(undefined);
+                  }}
                   className="grid size-9 shrink-0 place-items-center rounded-full border border-white/20 text-lg text-[#e7d8a8] hover:bg-white/10"
                 >
                   ×

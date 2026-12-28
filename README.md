@@ -82,7 +82,9 @@ Card targeting is inferred from its effect and event commands. Set the optional 
 
 ## Match setup and opponent AI
 
-The app opens on the match setup screen. Choose both teams and click **START** on one selected character in each row to choose both opening Active characters. Configure the rival's difficulty/personality, and use **Build your deck** to search and filter cards in a wide deck-building modal. The selected teams, opening characters, deck list, and AI settings are saved in browser storage. The first player is chosen randomly at match start; after both sides end their turns, the side that ended first starts the next round. The rival receives its own shuffled deck and hidden hand.
+The app opens on the match setup screen. Choose both teams, configure the rival's difficulty/personality, and use **Build your deck** to search and filter cards in a wide deck-building modal. **START DUEL** opens the battle field, where you choose your starting character and the rival AI chooses its own; **BEGIN DUEL** then creates the match. Teams, deck list, and AI settings are saved in browser storage; opening characters are chosen anew for each match. The first player is chosen randomly at match start; after both sides end their turns, the side that ended first starts the next round. The rival receives its own shuffled deck and hidden hand.
+
+Battle audio is served from `public/audio/`. `app/game/audio.ts` uses the Ogg `LOOPSTART` and sample-count metadata for the battle-music loop, and maps the supplied sound effects to battle entry, card plays, damage, healing, abilities, and UI actions.
 
 AI difficulty controls how often the rival chooses a suboptimal legal move. Personality adjusts its scoring priorities: balanced, aggressive, cautious, setup-focused, or clueless. It evaluates its hand, legal costs, likely damage/healing, resources, target health, and switching before choosing actions.
 
