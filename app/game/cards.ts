@@ -84,6 +84,7 @@ export const CARD_DEFINITIONS: CardDefinition[] = [
     effect: "draw",
     values: values(2, 1),
     description: "Draw 2 cards. Passes the turn.",
+    events: [{ type: "draw", amount: 2 }],
   },
   {
     id: "mana-gift",
@@ -112,6 +113,7 @@ export const CARD_DEFINITIONS: CardDefinition[] = [
     effect: "free-switch",
     values: values(),
     description: "Your next switch this round costs no orbs.",
+    events: [{ type: "fast-switch" }],
   },
   {
     id: "ward-charm",
@@ -120,7 +122,9 @@ export const CARD_DEFINITIONS: CardDefinition[] = [
     cost: 1,
     effect: "shield",
     values: values(2, 1),
+    targeting: "target",
     description: "Gain 2 shield now.",
+    events: [{ type: "shield", amount: 2, team: "self", target: "selected" }],
   },
   {
     id: "spell-lens",

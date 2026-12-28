@@ -18,6 +18,7 @@ export default function GameApp() {
         active={game.active}
         selectedEnemy={game.selectedEnemy}
         targetKey={game.targetKey}
+        cardPreview={game.cardPreview}
         motion={game.motion}
         messageVisible={game.messageVisible}
         mulliganMode={game.mulliganMode}
@@ -35,7 +36,26 @@ export default function GameApp() {
         onTuning={() => game.setView("tuning")}
       />;
     case "deck":
-      return <DeckWorkshop classes={game.classes} cards={game.cards} team={game.youTeam} enemyTeam={game.enemyTeam} rules={game.rules} onToggleClass={game.toggleClass} onDeal={game.begin} onShowMatchups={() => game.setView("matchups")} />;
+      return <DeckWorkshop
+        classes={game.classes}
+        cards={game.cards}
+        team={game.youTeam}
+        enemyTeam={game.enemyTeam}
+        startingClass={game.youStartingClass}
+        enemyStartingClass={game.enemyStartingClass}
+        deck={game.deck}
+        aiDifficulty={game.aiDifficulty}
+        aiPersonality={game.aiPersonality}
+        rules={game.rules}
+        onToggleClass={game.toggleClass}
+        onStartingClass={game.setStartingClass}
+        onAddCard={game.addCardToDeck}
+        onRemoveCard={game.removeCardFromDeck}
+        onAiDifficulty={game.setAiDifficulty}
+        onAiPersonality={game.setAiPersonality}
+        onDeal={game.begin}
+        onShowMatchups={() => game.setView("matchups")}
+      />;
     case "matchups":
       return <MatchupLab youTeam={game.youTeam} enemyTeam={game.enemyTeam} classes={game.classes} cards={game.cards} rules={game.rules} runs={game.runs} simulation={game.simulation} onRuns={game.setRuns} onSimulation={game.setSimulation} onEditDeck={() => game.setView("deck")} />;
     case "tuning":

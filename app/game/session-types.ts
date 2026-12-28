@@ -1,4 +1,4 @@
-import type { ClassId, EquipmentId } from "./types";
+import type { ClassId, EquipmentId, EventBuffStat } from "./types";
 
 export type SideId = "you" | "enemy";
 export type ViewId = "arena" | "deck" | "matchups" | "tuning";
@@ -11,7 +11,7 @@ export type Fighter = {
   orbs: number;
   shield: number;
   pips: number;
-  equipment?: EquipmentId | "spell-lens";
+  equipment?: EquipmentId;
   ko: boolean;
 };
 
@@ -28,6 +28,23 @@ export type SideState = {
   freeSwitch: boolean;
 };
 
+export type EventBuffInstance = {
+  id: string;
+  side: SideId;
+  fighterKey?: string;
+  stat: EventBuffStat;
+  amount: number;
+  roundsLeft: number;
+};
+
+export type DamageEvent = {
+  id: string;
+  side: SideId;
+  fighterKey: string;
+  amount: number;
+  expiresAt: number;
+};
+
 export type MatchState = {
   sides: Record<SideId, SideState>;
   round: number;
@@ -39,6 +56,8 @@ export type MatchState = {
   mulliganUsed: boolean;
   costTax: Record<SideId, boolean>;
   lockedSwitch: Record<SideId, boolean>;
+  eventBuffs: EventBuffInstance[];
+  damageEvents: DamageEvent[];
 };
 
 export type MoveAnimation = {
