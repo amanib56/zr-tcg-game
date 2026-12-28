@@ -2,6 +2,7 @@
 
 :root {
   color-scheme: dark;
+  min-width: 1024px;
   --palette-forest: #102721;
   --palette-moss: #31513e;
   --palette-paper: #eee9dc;
@@ -9,6 +10,11 @@
   --palette-gold: #c7a86c;
   --palette-rose: #d99794;
   --palette-ink: #202a27;
+}
+
+html,
+body {
+  min-width: 1024px;
 }
 
 @theme inline {

@@ -72,6 +72,14 @@ function shuffled<T>(items: T[]): T[] {
   return result;
 }
 
+function drawCards(player: MatchState["sides"][SideId], count: number, limit: number) {
+  const drawn = player.deck.splice(0, Math.max(0, Math.trunc(count)));
+  player.hand.push(...drawn);
+  if (player.hand.length > limit)
+    player.discard.push(...player.hand.splice(limit));
+  return drawn.length;
+}
+
 export function activeFighter(state: MatchState, side: SideId) {
   const fighters = state.sides[side].fighters;
   return (
@@ -308,12 +316,8 @@ function executeEventCommands(
       continue;
     }
     if (command.type === "draw") {
-      const drawn = state.sides[side].deck.splice(
-        0,
-        Math.max(0, Math.trunc(command.amount)),
-      );
-      state.sides[side].hand.push(...drawn);
-      state.log.unshift(`${sourceId}: draw ${drawn.length}.`);
+      const drawn = drawCards(state.sides[side], command.amount, rules.handLimit);
+      state.log.unshift(`${sourceId}: draw ${drawn}.`);
       continue;
     }
     if (command.type === "fast-switch") {
@@ -616,7 +620,7 @@ function applyEffect(
       `${label} · ${classById(attack.fighter.classId).name} takes ${attack.amount} damage.`,
     );
   };
-  const draw = (count: number) => own.hand.push(...own.deck.splice(0, count));
+  const draw = (count: number) => drawCards(own, count, rules.handLimit);
   switch (effect) {
     case "damage-draw":
       damage(opponent, values.amount + elementalBonus);
@@ -691,6 +695,23 @@ function applyEffect(
       draw(values.amount);
       state.log.unshift(`${label}: draw ${values.amount}.`);
       break;
+    case "recover": {
+      const options = shuffled(own.discard).slice(0, 3);
+      if (options.length) {
+        if (side === "you") state.recoveryOptions = { side, cardIds: options };
+        else {
+          const chosen = options[0];
+          if (chosen) {
+            own.discard.splice(own.discard.indexOf(chosen), 1);
+            own.hand.push(chosen);
+            if (own.hand.length > rules.handLimit)
+              own.discard.push(...own.hand.splice(rules.handLimit));
+            state.log.unshift(`${label}: recovered a card.`);
+          }
+        }
+      } else state.log.unshift(`${label}: no cards in discard to recover.`);
+      break;
+    }
     case "orb-transfer": {
       const donor = own.fighters.find(
         (fighter) =>
@@ -777,11 +798,7 @@ function startRound(
           fighter.shield + roundShield,
         );
     }
-    player.hand.push(...player.deck.splice(0, 1));
-    if (player.hand.length > rules.handLimit)
-      player.discard.push(
-        ...player.hand.splice(0, player.hand.length - rules.handLimit),
-      );
+    drawCards(player, 1, rules.handLimit);
     player.ended = false;
     player.summons = 0;
     player.supportPlayed = false;
@@ -819,6 +836,7 @@ function takeAction(
   if (current.winner || current.turn !== side || current.sides[side].ended)
     return current;
   const state = structuredClone(current);
+  if (command !== "end") state.lastEnded = undefined;
   const player = state.sides[side];
   const other: SideId = side === "you" ? "enemy" : "you";
   const user = activeFighter(state, side);
@@ -850,6 +868,7 @@ function takeAction(
   if (command === "end") {
     if (!state.sides[other].ended) state.firstNext = side;
     player.ended = true;
+    state.lastEnded = side;
     state.log.unshift(
       `${side === "you" ? "You" : "The rival"} end their turn.`,
     );
@@ -1023,7 +1042,7 @@ function takeAction(
 }
 
 export function usePlaytest() {
-  const [view, setViewState] = useState<ViewId>("deck");
+  const [view, setViewState] = useState<ViewId>("start");
   const [rules, setRules] = useState<GameRules>(DEFAULT_RULES);
   const [classes, setClasses] = useState<ClassDefinition[]>(CLASS_DEFINITIONS);
   const [cards, setCards] = useState<CardDefinition[]>(CARD_DEFINITIONS);
@@ -1101,6 +1120,7 @@ export function usePlaytest() {
                 return {
                   ...defaults,
                   ...savedClass,
+                  hp: defaults?.hp ?? savedClass.hp,
                   passiveEvents:
                     savedClass.passiveEvents ?? defaults?.passiveEvents,
                   signatureEvents:
@@ -1216,7 +1236,13 @@ export function usePlaytest() {
 
   const runAction = useCallback(
     (side: SideId, command: string, selectedTarget?: string) => {
-      if (!match || match.turn !== side || match.winner || motion) return;
+      if (
+        !match ||
+        match.turn !== side ||
+        match.winner ||
+        motion ||
+        match.recoveryOptions?.side === side
+      ) return;
       motionTimers.current.forEach((timer) => window.clearTimeout(timer));
       motionTimers.current = [];
       const actor = activeFighter(match, side);
@@ -1669,6 +1695,24 @@ export function usePlaytest() {
     setMulliganSelection([]);
   }, [match, you, mulliganSelection]);
 
+  const chooseRecovery = useCallback((cardId: string) => {
+    setMatch((current) => {
+      if (!current?.recoveryOptions) return current;
+      const next = structuredClone(current);
+      const { side, cardIds } = next.recoveryOptions!;
+      if (!cardIds.includes(cardId)) return current;
+      const player = next.sides[side];
+      const discardIndex = player.discard.indexOf(cardId);
+      if (discardIndex >= 0) player.discard.splice(discardIndex, 1);
+      player.hand.push(cardId);
+      if (player.hand.length > rules.handLimit)
+        player.discard.push(...player.hand.splice(rules.handLimit));
+      next.recoveryOptions = undefined;
+      next.log.unshift(`Memory Retrieval: ${cards.find((card) => card.id === cardId)?.name ?? "a card"} added to hand.`);
+      return next;
+    });
+  }, [cards, rules.handLimit]);
+
   const abilityCostReduction =
     match && active
       ? getEventBuffAmount(match, "you", "ability-cost", active.key)
@@ -1839,6 +1883,7 @@ export function usePlaytest() {
     begin,
     act,
     playCard,
+    chooseRecovery,
     mulligan,
     toggleClass,
     setStartingClass,

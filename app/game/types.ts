@@ -23,6 +23,7 @@ export type EffectId =
   | "damage-lock"
   | "heal"
   | "draw"
+  | "recover"
   | "orb-transfer"
   | "conjure-pip"
   | "free-switch"

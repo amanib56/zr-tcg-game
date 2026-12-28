@@ -28,6 +28,9 @@ type DeckWorkshopProps = {
   onAiPersonality: (value: AiPersonality) => void;
   onDeal: () => void;
   onShowMatchups: () => void;
+  onMenu: () => void;
+  deckBuilderMode?: boolean;
+  onExitDeckBuilder?: () => void;
 };
 
 const cardFilters: Array<"all" | CardKind> = [
@@ -98,6 +101,9 @@ export function DeckWorkshop({
   onAiPersonality,
   onDeal,
   onShowMatchups,
+  onMenu,
+  deckBuilderMode = false,
+  onExitDeckBuilder,
 }: DeckWorkshopProps) {
   const [deckModalOpen, setDeckModalOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -168,8 +174,122 @@ export function DeckWorkshop({
     </section>
   );
 
+  const deckBuilderPanel = (
+    <section
+      role={deckBuilderMode ? "region" : "dialog"}
+      aria-modal={deckBuilderMode ? undefined : true}
+      aria-labelledby="deck-builder-title"
+      className="flex h-full w-full flex-col overflow-hidden border border-[#bca56e80] bg-[#102721] shadow-2xl"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ffffff20] px-5 py-4">
+        <div>
+          <p className="text-[9px] font-bold tracking-[.18em] text-[#c7a86c]">
+            DECK BUILDER
+          </p>
+          <h2 id="deck-builder-title" className="font-serif text-2xl">
+            Choose your cards · {deck.length}/{rules.deckSize}
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={() => deckBuilderMode ? onExitDeckBuilder?.() : setDeckModalOpen(false)}
+          className="rounded border border-[#ffffff30] px-3 py-2 text-xs text-[#e9e3d3]"
+        >
+          {deckBuilderMode ? "BACK TO VERSUS" : "DONE"}
+        </button>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex flex-wrap gap-2 border-b border-[#ffffff20] px-4 py-3">
+          <input
+            type="search"
+            aria-label="Search cards"
+            placeholder="Search cards"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="min-w-48 flex-1 rounded border border-[#ffffff25] bg-[#0b1c17] px-3 py-2 text-sm text-[#eee9dc] placeholder:text-[#77867a]"
+          />
+          {cardFilters.map((item) => (
+            <button
+              key={item}
+              type="button"
+              aria-pressed={filter === item}
+              onClick={() => setFilter(item)}
+              className={`rounded border px-3 py-2 text-[10px] uppercase tracking-wider ${filter === item ? "border-[#d6bd77] bg-[#ffffff12] text-[#f1dfaa]" : "border-[#ffffff20] text-[#aeb7a7]"}`}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+        <section className="flex min-h-0 flex-1 flex-col border-b border-[#ffffff20] px-4 py-3">
+          <header className="mb-2 flex items-baseline justify-between gap-3">
+            <h3 className="font-serif text-lg">Your deck · click to remove</h3>
+            <p
+              className={`text-xs ${deck.length === rules.deckSize ? "text-[#b8cf9f]" : "text-[#e7c786]"}`}
+              role="status"
+            >
+              {deck.length} of {rules.deckSize} cards
+            </p>
+          </header>
+          <div className="flex min-h-0 flex-1 items-center gap-3 overflow-x-auto overflow-y-hidden pb-2">
+            {deck.map((id, index) => {
+              const card = cards.find((item) => item.id === id);
+              if (!card) return null;
+              return (
+                <WorkshopCard
+                  key={`${id}-${index}`}
+                  card={card}
+                  copies={deckCounts[id] ?? 0}
+                  action="remove"
+                  onClick={() => onRemoveCard(id)}
+                />
+              );
+            })}
+            {!deck.length && (
+              <p className="text-sm text-[#aeb7a7]">
+                Add cards from the collection below.
+              </p>
+            )}
+          </div>
+        </section>
+        <section className="flex min-h-0 flex-1 flex-col px-4 py-3">
+          <header className="mb-2 flex items-baseline justify-between gap-3">
+            <h3 className="font-serif text-lg">Card collection · click to add</h3>
+            <p className="text-[10px] text-[#aeb7a7]">
+              Two copies maximum per card
+            </p>
+          </header>
+          <div className="flex min-h-0 flex-1 items-center gap-3 overflow-x-auto overflow-y-hidden pb-2">
+            {catalog.map((card) => {
+              const copies = deckCounts[card.id] ?? 0;
+              return (
+                <WorkshopCard
+                  key={card.id}
+                  card={card}
+                  copies={copies}
+                  disabled={deck.length >= rules.deckSize || copies >= 2}
+                  action="add"
+                  onClick={() => onAddCard(card.id)}
+                />
+              );
+            })}
+            {!catalog.length && (
+              <p className="text-sm text-[#aeb7a7]">No matching cards.</p>
+            )}
+          </div>
+        </section>
+      </div>
+    </section>
+  );
+
+  if (deckBuilderMode)
+    return (
+      <main className="h-dvh min-h-0 bg-[#102721] p-5 text-[#e9e3d3]">
+        <div className="mx-auto h-full max-w-7xl">{deckBuilderPanel}</div>
+      </main>
+    );
+
   return (
-    <main className="min-h-dvh bg-[#102721] px-5 py-7 text-[#e9e3d3] md:px-10">
+    <main className="min-h-dvh bg-[#102721] px-10 py-7 text-[#e9e3d3]">
       <div className="mx-auto max-w-7xl">
         <header className="mb-6 flex flex-wrap items-end justify-between gap-5 border-b border-[#ffffff20] pb-5">
           <div>
@@ -182,17 +302,22 @@ export function DeckWorkshop({
               starting character on the battle field.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onDeal}
-            disabled={!isReady}
-            className="rounded border border-[#d6bd77] bg-[#31513e] px-5 py-3 text-xs font-bold tracking-widest text-[#f1dfaa] hover:bg-[#41674c] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            START DUEL ↗
-          </button>
+          <div className="flex gap-2">
+            <button type="button" onClick={onMenu} className="rounded border border-[#ffffff30] px-4 py-3 text-xs font-bold tracking-widest text-[#d5cba9] hover:bg-white/10">
+              MAIN MENU
+            </button>
+            <button
+              type="button"
+              onClick={onDeal}
+              disabled={!isReady}
+              className="rounded border border-[#d6bd77] bg-[#31513e] px-5 py-3 text-xs font-bold tracking-widest text-[#f1dfaa] hover:bg-[#41674c] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              START DUEL ↗
+            </button>
+          </div>
         </header>
 
-        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-8">
           <div className="space-y-8">
             {teamSelect("you", team)}
             {teamSelect("enemy", enemyTeam)}
@@ -288,119 +413,14 @@ export function DeckWorkshop({
 
       {deckModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#020a08dd] p-3 md:p-8"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#020a08dd] p-8"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setDeckModalOpen(false);
           }}
         >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="deck-builder-title"
-            className="flex h-[min(90vh,850px)] w-full max-w-7xl flex-col overflow-hidden rounded border border-[#bca56e80] bg-[#102721] shadow-2xl"
-          >
-            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ffffff20] px-5 py-4">
-              <div>
-                <p className="text-[9px] font-bold tracking-[.18em] text-[#c7a86c]">
-                  DECK BUILDER
-                </p>
-                <h2 id="deck-builder-title" className="font-serif text-2xl">
-                  Choose your cards · {deck.length}/{rules.deckSize}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDeckModalOpen(false)}
-                className="rounded border border-[#ffffff30] px-3 py-2 text-xs text-[#e9e3d3]"
-              >
-                DONE
-              </button>
-            </header>
-            <div className="flex min-h-0 flex-1 flex-col">
-              <div className="flex flex-wrap gap-2 border-b border-[#ffffff20] px-4 py-3">
-                <input
-                  type="search"
-                  aria-label="Search cards"
-                  placeholder="Search cards"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  className="min-w-48 flex-1 rounded border border-[#ffffff25] bg-[#0b1c17] px-3 py-2 text-sm text-[#eee9dc] placeholder:text-[#77867a]"
-                />
-                {cardFilters.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    aria-pressed={filter === item}
-                    onClick={() => setFilter(item)}
-                    className={`rounded border px-3 py-2 text-[10px] uppercase tracking-wider ${filter === item ? "border-[#d6bd77] bg-[#ffffff12] text-[#f1dfaa]" : "border-[#ffffff20] text-[#aeb7a7]"}`}
-                  >
-                    {item}
-                  </button>
-                ))}
-              </div>
-              <section className="flex min-h-0 flex-1 flex-col border-b border-[#ffffff20] px-4 py-3">
-                <header className="mb-2 flex items-baseline justify-between gap-3">
-                  <h3 className="font-serif text-lg">Your deck · click to remove</h3>
-                  <p
-                    className={`text-xs ${deck.length === rules.deckSize ? "text-[#b8cf9f]" : "text-[#e7c786]"}`}
-                    role="status"
-                  >
-                    {deck.length} of {rules.deckSize} cards
-                  </p>
-                </header>
-                <div className="flex min-h-0 flex-1 items-center gap-3 overflow-x-auto overflow-y-hidden pb-2">
-                  {deck.map((id, index) => {
-                    const card = cards.find((item) => item.id === id);
-                    if (!card) return null;
-                    return (
-                      <WorkshopCard
-                        key={`${id}-${index}`}
-                        card={card}
-                        copies={deckCounts[id] ?? 0}
-                        action="remove"
-                        onClick={() => onRemoveCard(id)}
-                      />
-                    );
-                  })}
-                  {!deck.length && (
-                    <p className="text-sm text-[#aeb7a7]">
-                      Add cards from the collection below.
-                    </p>
-                  )}
-                </div>
-              </section>
-              <section className="flex min-h-0 flex-1 flex-col px-4 py-3">
-                <header className="mb-2 flex items-baseline justify-between gap-3">
-                  <h3 className="font-serif text-lg">
-                    Card collection · click to add
-                  </h3>
-                  <p className="text-[10px] text-[#aeb7a7]">
-                    Two copies maximum per card
-                  </p>
-                </header>
-                <div className="flex min-h-0 flex-1 items-center gap-3 overflow-x-auto overflow-y-hidden pb-2">
-                  {catalog.map((card) => {
-                    const copies = deckCounts[card.id] ?? 0;
-                    return (
-                      <WorkshopCard
-                        key={card.id}
-                        card={card}
-                        copies={copies}
-                        disabled={deck.length >= rules.deckSize || copies >= 2}
-                        action="add"
-                        onClick={() => onAddCard(card.id)}
-                      />
-                    );
-                  })}
-                  {!catalog.length && (
-                    <p className="text-sm text-[#aeb7a7]">
-                      No matching cards.
-                    </p>
-                  )}
-                </div>
-              </section>
-            </div>
-          </section>
+          <div className="h-[min(90vh,850px)] w-full max-w-7xl">
+            {deckBuilderPanel}
+          </div>
         </div>
       )}
     </main>

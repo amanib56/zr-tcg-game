@@ -304,6 +304,8 @@ function scoreEffect(
       }
     case "draw":
       return Math.min(amount, own.deck.length) * 0.8;
+    case "recover":
+      return Math.min(3, own.discard.length) * 1.1;
     case "orb-transfer": {
       const donor = own.fighters.find(
         (fighter) =>

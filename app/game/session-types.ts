@@ -1,7 +1,14 @@
 import type { ClassId, EquipmentId, EventBuffStat } from "./types";
 
 export type SideId = "you" | "enemy";
-export type ViewId = "arena" | "deck" | "matchups" | "tuning";
+export type ViewId =
+  | "start"
+  | "menu"
+  | "arena"
+  | "deck"
+  | "deck-builder"
+  | "matchups"
+  | "tuning";
 export type MovePhase = "setup" | "whole" | "target" | "follow" | "finish";
 
 export type Fighter = {
@@ -59,6 +66,8 @@ export type MatchState = {
   lockedSwitch: Record<SideId, boolean>;
   eventBuffs: EventBuffInstance[];
   combatEvents: CombatEvent[];
+  recoveryOptions?: { side: SideId; cardIds: string[] };
+  lastEnded?: SideId;
 };
 
 export type MoveAnimation = {

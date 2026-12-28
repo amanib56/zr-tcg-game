@@ -1,10 +1,12 @@
 type DuelToolbarProps = {
+  onMenu: () => void;
   onMatchups: () => void;
   onTuning: () => void;
   enemyHandCount: number;
 };
 
 export function DuelToolbar({
+  onMenu,
   onMatchups,
   onTuning,
   enemyHandCount,
@@ -43,6 +45,15 @@ export function DuelToolbar({
         </span>
       </div>
       <div className="flex gap-2">
+        <button
+          type="button"
+          title="Main menu"
+          aria-label="Main menu"
+          onClick={onMenu}
+          className="grid size-8 place-items-center rounded border border-white/15 bg-white/5 text-[#d6c27b] hover:bg-white/10"
+        >
+          ⌂
+        </button>
         <button
           type="button"
           title="Run matchup tests"

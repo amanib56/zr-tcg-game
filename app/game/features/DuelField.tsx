@@ -60,11 +60,13 @@ type DuelFieldProps = {
   onEnd: () => void;
   onTarget: (key?: string) => void;
   onPlayCard: (index: number, targetKey?: string) => void;
+  onChooseRecovery: (cardId: string) => void;
   onToggleMulligan: () => void;
   onMulligan: () => void;
   onCancelMulligan: () => void;
   onMatchups: () => void;
   onTuning: () => void;
+  onMenu: () => void;
 };
 
 function hasSingleTargetDamage(commands: EventCommand[]): boolean {
@@ -100,6 +102,7 @@ function FighterRow({
   classes,
   combatEvents,
   dragTargetKey,
+  dragging,
   onTarget,
   onInspectFighter,
   onDragTarget,
@@ -113,6 +116,7 @@ function FighterRow({
   classes: ClassDefinition[];
   combatEvents: CombatEvent[];
   dragTargetKey?: string;
+  dragging?: boolean;
   onTarget: (key: string) => void;
   onInspectFighter: (fighter: Fighter) => void;
   onDragTarget: (key: string) => void;
@@ -120,7 +124,7 @@ function FighterRow({
 }) {
   return (
     <div
-      className={`relative z-10 flex w-full items-start justify-center gap-6 ${side === "enemy" ? "pt-1" : "items-end"}`}
+      className={`relative ${dragging ? "z-30" : "z-10"} flex w-full items-start justify-center gap-6 ${side === "enemy" ? "pt-1" : "items-end"}`}
     >
       {fighters.map((fighter) => {
         const combatEvent = combatEvents
@@ -246,11 +250,13 @@ export function DuelField(props: DuelFieldProps) {
     onEnd,
     onTarget,
     onPlayCard,
+    onChooseRecovery,
     onToggleMulligan,
     onMulligan,
     onCancelMulligan,
     onMatchups,
     onTuning,
+    onMenu,
   } = props;
   const you = match?.sides.you;
   const enemy = match?.sides.enemy;
@@ -375,6 +381,7 @@ export function DuelField(props: DuelFieldProps) {
       className="relative grid h-dvh min-h-175 min-w-275 grid-rows-[44px_minmax(0,1fr)_138px] overflow-hidden bg-[#102721] text-[#eee9dc] bg-[radial-gradient(ellipse_at_50%_46%,#65895d33,transparent_50%),repeating-linear-gradient(2deg,transparent_0_27px,#ffffff03_28px,transparent_29px_55px)]"
     >
       <DuelToolbar
+        onMenu={onMenu}
         onMatchups={onMatchups}
         onTuning={onTuning}
         enemyHandCount={enemy?.hand.length ?? 0}
@@ -460,6 +467,16 @@ export function DuelField(props: DuelFieldProps) {
           }
           onEnd={onEnd}
         />
+        {match?.lastEnded === "enemy" && !match.winner && (
+          <div className="pointer-events-none absolute left-1/2 top-1 z-20 -translate-x-1/2 border border-[#d6bd7790] bg-[#10251fe8] px-3 py-1 text-[9px] font-bold tracking-[.16em] text-[#f1dfaa]">
+            RIVAL ENDED TURN
+          </div>
+        )}
+        {match?.lastEnded === "you" && !match.winner && (
+          <div className="pointer-events-none absolute bottom-1 left-1/2 z-20 -translate-x-1/2 border border-[#d6bd7790] bg-[#10251fe8] px-3 py-1 text-[9px] font-bold tracking-[.16em] text-[#f1dfaa]">
+            YOU ENDED TURN
+          </div>
+        )}
         {match && enemy ? (
           <FighterRow
             fighters={enemy.fighters}
@@ -472,6 +489,7 @@ export function DuelField(props: DuelFieldProps) {
               (event) => event.side === "enemy",
             )}
             dragTargetKey={dragTargetKey}
+            dragging={isDragging && draggedTargetMode === "target"}
             onTarget={onTarget}
             onInspectFighter={setFighterInspection}
             onDragTarget={highlightDropTarget}
@@ -501,7 +519,7 @@ export function DuelField(props: DuelFieldProps) {
           onDrop={(event) => handleDrop(event)}
           className={
             isDragging
-              ? "absolute inset-x-6 top-1/2 z-0 flex -translate-y-1/2 items-center justify-center rounded border border-dashed border-[#e8d28e99] bg-[#d6bd7730] text-[#e8d28e]"
+              ? "absolute inset-x-6 top-1/2 z-20 flex -translate-y-1/2 items-center justify-center rounded border border-dashed border-[#e8d28e99] bg-[#d6bd7730] text-[#e8d28e]"
               : "hidden"
           }
           style={{ height: 320 }}
@@ -530,6 +548,7 @@ export function DuelField(props: DuelFieldProps) {
               (event) => event.side === "you",
             )}
             dragTargetKey={dragTargetKey}
+            dragging={isDragging && draggedTargetMode === "target"}
             onTarget={onTarget}
             onInspectFighter={setFighterInspection}
             onDragTarget={highlightDropTarget}
@@ -677,6 +696,27 @@ export function DuelField(props: DuelFieldProps) {
           </section>
         </div>
       )}
+      {match?.recoveryOptions?.side === "you" && (
+        <div className="fixed inset-0 z-[110] grid place-items-center bg-[#020806df] p-4 backdrop-blur-sm">
+          <section role="dialog" aria-modal="true" aria-labelledby="recovery-title" className="w-full max-w-2xl border border-[#d6bd77] bg-[linear-gradient(155deg,#f3eddb,#d9d3c3)] p-6 text-[#263d32] shadow-[0_18px_70px_#000c]">
+            <p className="text-[9px] font-bold tracking-[.18em] text-[#866d35]">DISCARD RECOVERY</p>
+            <h2 id="recovery-title" className="mt-2 font-serif text-3xl">Choose a card to keep</h2>
+            <div className="mt-5 grid grid-cols-3 gap-3">
+              {match.recoveryOptions.cardIds.map((cardId, index) => {
+                const card = cards.find((item) => item.id === cardId);
+                if (!card) return null;
+                return (
+                  <button key={`${cardId}-${index}`} type="button" onClick={() => onChooseRecovery(cardId)} className="min-h-28 border border-[#263d3255] bg-white/35 p-4 text-left transition hover:border-[#806b36] hover:bg-white/70">
+                    <span className="text-[8px] font-bold uppercase tracking-[.15em] text-[#866d35]">{card.kind}</span>
+                    <b className="mt-2 block font-serif text-xl">{card.name}</b>
+                    <span className="mt-2 block text-xs leading-relaxed text-[#555e53]">{card.description}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      )}
       {cardInspection && (
         <div
           role="presentation"
@@ -692,7 +732,7 @@ export function DuelField(props: DuelFieldProps) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="card-inspection-title"
-            className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded border border-[#d6bd7790] bg-[#10251f] text-[#eee9dc] shadow-[0_24px_90px_#000e] md:flex-row"
+            className="flex max-h-[90dvh] w-full max-w-4xl flex-row overflow-hidden rounded border border-[#d6bd7790] bg-[#10251f] text-[#eee9dc] shadow-[0_24px_90px_#000e]"
           >
             <div
               style={{
@@ -704,7 +744,7 @@ export function DuelField(props: DuelFieldProps) {
                 backgroundSize: "cover",
                 backgroundPosition: "center 25%",
               } as React.CSSProperties}
-              className="relative flex min-h-[min(48vh,420px)] w-full shrink-0 flex-col justify-between overflow-hidden border-b border-[#d6bd7750] p-5 md:min-h-[560px] md:w-[40%] md:border-b-0 md:border-r"
+              className="relative flex min-h-[560px] w-[40%] shrink-0 flex-col justify-between overflow-hidden border-r border-[#d6bd7750] p-5"
             >
               <span className="pointer-events-none absolute inset-3 rounded-sm border border-white/20 shadow-[inset_0_0_35px_#0008]" />
               <div className="relative flex items-start justify-between gap-3">
@@ -741,7 +781,7 @@ export function DuelField(props: DuelFieldProps) {
                 </p>
               </div>
             </div>
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5 sm:p-8">
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-8">
               <header className="flex items-start justify-between gap-4 border-b border-white/15 pb-4">
                 <div>
                   <p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#d3bd7a]">
@@ -815,7 +855,7 @@ export function DuelField(props: DuelFieldProps) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="fighter-inspection-title"
-            className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded border border-[#d6bd7790] bg-[#10251f] text-[#eee9dc] shadow-[0_24px_90px_#000e] md:flex-row"
+            className="flex max-h-[90dvh] w-full max-w-4xl flex-row overflow-hidden rounded border border-[#d6bd7790] bg-[#10251f] text-[#eee9dc] shadow-[0_24px_90px_#000e]"
           >
             <div
               style={{
@@ -824,7 +864,7 @@ export function DuelField(props: DuelFieldProps) {
                 backgroundSize: "cover",
                 backgroundPosition: "center 25%",
               } as React.CSSProperties}
-              className="relative flex min-h-[min(48vh,420px)] w-full shrink-0 flex-col justify-between overflow-hidden border-b border-[#d6bd7750] p-5 md:min-h-[560px] md:w-[40%] md:border-b-0 md:border-r"
+              className="relative flex min-h-[560px] w-[40%] shrink-0 flex-col justify-between overflow-hidden border-r border-[#d6bd7750] p-5"
             >
               <span className="pointer-events-none absolute inset-3 rounded-sm border border-white/20 shadow-[inset_0_0_35px_#0008]" />
               <p className="relative text-[9px] font-bold uppercase tracking-[.2em] text-[#e2d09a]">
@@ -839,7 +879,7 @@ export function DuelField(props: DuelFieldProps) {
                 </p>
               </div>
             </div>
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5 sm:p-8">
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-8">
               <header className="flex items-start justify-between gap-4 border-b border-white/15 pb-4">
                 <div>
                   <p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#d3bd7a]">
@@ -864,7 +904,7 @@ export function DuelField(props: DuelFieldProps) {
                   ×
                 </button>
               </header>
-              <dl className="mt-5 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+              <dl className="mt-5 grid grid-cols-4 gap-3 text-xs">
                 {[
                   ["Health", `${fighterInspection.hp} HP`],
                   ["Orbs", `${fighterInspection.orbs}`],
@@ -900,7 +940,7 @@ export function DuelField(props: DuelFieldProps) {
                   </p>
                 </section>
               )}
-              <section className="mt-5 grid gap-3 border-t border-white/15 pt-5 sm:grid-cols-2">
+              <section className="mt-5 grid grid-cols-2 gap-3 border-t border-white/15 pt-5">
                 <div className="rounded border border-[#d6bd7730] bg-[#ffffff08] p-4">
                   <h3 className="font-serif text-base text-[#f1dfaa]">
                     {inspectedFighterDefinition.signature}

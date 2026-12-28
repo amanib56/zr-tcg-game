@@ -1,7 +1,7 @@
 import type { ClassDefinition } from "../types";
 
 const savant: ClassDefinition = {
-  id: "savant", name: "Savant", title: "The Star Reader", hp: 20, accent: "#d8b15f", emblem: "✳",
+  id: "savant", name: "Savant", title: "The Star Reader", hp: 11, accent: "#d8b15f", emblem: "✳",
   passive: "May use other classes’ ability cards for 1 extra orb.", passiveValues: { amount: 1, cost: 0, secondary: 0, duration: 0 },
   signature: "Insight", signatureCost: 2, signatureEffect: "damage-draw", signatureValues: { amount: 3, cost: 2, secondary: 0, duration: 0 },
   signatureEvents: [

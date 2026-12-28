@@ -24,6 +24,7 @@ type RuleTuningProps = {
   ) => void;
   onCard: (id: string, key: "cost" | "amount", value: number) => void;
   onReset: () => void;
+  onMenu: () => void;
 };
 const ruleFields: [keyof GameRules, string][] = [
   ["roundLimit", "Round limit"],
@@ -45,6 +46,7 @@ export function RuleTuning({
   onClass,
   onCard,
   onReset,
+  onMenu,
 }: RuleTuningProps) {
   return (
     <main className="mx-auto min-h-dvh max-w-340 px-8 py-8 text-[#e9e3d3]">
@@ -58,13 +60,18 @@ export function RuleTuning({
             Changes save locally and are used by new duels and simulations.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onReset}
-          className="rounded border border-[#ffffff30] px-4 py-2 text-xs tracking-widest hover:bg-white/10"
-        >
-          ↺ RESET DEFAULTS
-        </button>
+        <div className="flex gap-2">
+          <button type="button" onClick={onMenu} className="rounded border border-[#ffffff30] px-4 py-2 text-xs tracking-widest hover:bg-white/10">
+            MAIN MENU
+          </button>
+          <button
+            type="button"
+            onClick={onReset}
+            className="rounded border border-[#ffffff30] px-4 py-2 text-xs tracking-widest hover:bg-white/10"
+          >
+            ↺ RESET DEFAULTS
+          </button>
+        </div>
       </header>
       <div className="mb-7 flex items-center gap-3 border-l-2 border-[#bb9958] bg-[#e7e9df15] px-4 py-3 text-sm text-[#d7dfca]">
         <span className="text-[#ad8d53]">✳</span>

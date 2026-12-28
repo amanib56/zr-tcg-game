@@ -20,6 +20,7 @@ type MatchupLabProps = {
   onRuns: (runs: number) => void;
   onSimulation: (result: MatchupSummary) => void;
   onEditDeck: () => void;
+  onMenu: () => void;
 };
 
 export function MatchupLab({
@@ -33,6 +34,7 @@ export function MatchupLab({
   onRuns,
   onSimulation,
   onEditDeck,
+  onMenu,
 }: MatchupLabProps) {
   const run = () =>
     onSimulation(
@@ -40,7 +42,7 @@ export function MatchupLab({
     );
   return (
     <main className="mx-auto min-h-dvh max-w-340 px-8 py-8 text-[#e9e3d3]">
-      <header className="mb-8 border-b border-[#ffffff20] pb-5">
+      <header className="mb-8 flex items-end justify-between border-b border-[#ffffff20] pb-5">
         <p className="mb-2 text-[10px] font-bold tracking-[.2em] text-[#c7a86c]">
           SIMULATION ENGINE
         </p>
@@ -48,6 +50,9 @@ export function MatchupLab({
         <p className="mt-2 text-sm text-[#aeb7a7]">
           Quick-play estimates for your current roster and tuned rules.
         </p>
+        <button type="button" onClick={onMenu} className="rounded border border-[#ffffff30] px-4 py-2 text-xs tracking-widest hover:bg-white/10">
+          MAIN MENU
+        </button>
       </header>
       <section className="grid grid-cols-[1fr_64px_1fr] items-center gap-8 rounded border border-[#ffffff20] bg-[#152d26] px-8 py-7">
         <div>

@@ -9,6 +9,7 @@ const values = (
 export const COMMON_CARD_IDS = [
   "mend",
   "study",
+  "memory-retrieval",
   "mana-gift",
   "focus",
   "quickstep",
@@ -85,6 +86,15 @@ export const CARD_DEFINITIONS: CardDefinition[] = [
     values: values(2, 1),
     description: "Draw 2 cards. Passes the turn.",
     events: [{ type: "draw", amount: 2 }],
+  },
+  {
+    id: "memory-retrieval",
+    name: "Memory Retrieval",
+    kind: "support",
+    cost: 1,
+    effect: "recover",
+    values: values(),
+    description: "Choose 1 of 3 random cards from your discard pile to return to your hand.",
   },
   {
     id: "mana-gift",
